@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Premortem: Bayview AVP Decision — May 2026</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f1117; color: #e2e8f0; line-height: 1.6; }
+  .header { background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e1b4b 100%); padding: 48px 40px; border-bottom: 1px solid #374151; }
+  .header h1 { font-size: 28px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+  .header .meta { font-size: 13px; color: #94a3b8; letter-spacing: 0.05em; text-transform: uppercase; }
+  .header .frame { margin-top: 20px; padding: 16px 20px; background: rgba(239,68,68,0.15); border-left: 4px solid #ef4444; border-radius: 4px; font-size: 15px; color: #fca5a5; font-style: italic; }
+  .container { max-width: 960px; margin: 0 auto; padding: 40px; }
+  .section { margin-bottom: 40px; }
+  .section-title { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #6366f1; margin-bottom: 20px; padding-bottom: 8px; border-bottom: 1px solid #1e293b; }
+  .failure-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .failure-card { background: #1e293b; border-radius: 8px; padding: 24px; border: 1px solid #334155; }
+  .failure-card .number { font-size: 11px; font-weight: 700; color: #6366f1; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .failure-card h3 { font-size: 16px; font-weight: 700; color: #f1f5f9; margin-bottom: 12px; }
+  .failure-card p { font-size: 14px; color: #94a3b8; margin-bottom: 12px; }
+  .assumption-box { background: rgba(234,179,8,0.1); border: 1px solid rgba(234,179,8,0.3); border-radius: 6px; padding: 12px 14px; margin: 12px 0; }
+  .assumption-box .label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #ca8a04; margin-bottom: 4px; }
+  .assumption-box p { font-size: 13px; color: #fef08a; margin: 0; }
+  .flags { margin-top: 12px; }
+  .flags .label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #dc2626; margin-bottom: 6px; }
+  .flag-item { font-size: 13px; color: #fca5a5; padding: 4px 0 4px 14px; position: relative; }
+  .flag-item::before { content: '—'; position: absolute; left: 0; color: #dc2626; }
+  .synthesis-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  .synth-card { background: #1e293b; border-radius: 8px; padding: 24px; border: 1px solid #334155; }
+  .synth-card.likely { border-color: rgba(249,115,22,0.4); background: rgba(249,115,22,0.05); }
+  .synth-card.dangerous { border-color: rgba(239,68,68,0.4); background: rgba(239,68,68,0.05); }
+  .synth-card .badge { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 3px; margin-bottom: 10px; }
+  .synth-card.likely .badge { background: rgba(249,115,22,0.2); color: #fb923c; }
+  .synth-card.dangerous .badge { background: rgba(239,68,68,0.2); color: #f87171; }
+  .synth-card h3 { font-size: 15px; font-weight: 700; color: #f1f5f9; margin-bottom: 10px; }
+  .synth-card p { font-size: 14px; color: #94a3b8; }
+  .master-assumption { background: rgba(234,179,8,0.08); border: 1px solid rgba(234,179,8,0.4); border-radius: 8px; padding: 24px; margin-bottom: 24px; }
+  .master-assumption .badge { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 3px; background: rgba(234,179,8,0.2); color: #eab308; margin-bottom: 10px; }
+  .master-assumption h3 { font-size: 16px; font-weight: 700; color: #fef08a; margin-bottom: 10px; }
+  .master-assumption p { font-size: 14px; color: #fef9c3; }
+  .revisions { list-style: none; }
+  .revision-item { display: flex; gap: 16px; padding: 16px 0; border-bottom: 1px solid #1e293b; }
+  .revision-item:last-child { border-bottom: none; }
+  .revision-num { font-size: 20px; font-weight: 700; color: #334155; min-width: 32px; }
+  .revision-text { font-size: 14px; color: #cbd5e1; }
+  .revision-text strong { color: #f1f5f9; }
+  .checklist { list-style: none; }
+  .check-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; background: #1e293b; border-radius: 6px; margin-bottom: 8px; border: 1px solid #334155; }
+  .check-item.stop { border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.05); }
+  .check-item.concern { border-color: rgba(249,115,22,0.3); background: rgba(249,115,22,0.05); }
+  .check-box { width: 18px; height: 18px; border: 2px solid #475569; border-radius: 3px; flex-shrink: 0; margin-top: 2px; }
+  .check-item.stop .check-box { border-color: #ef4444; }
+  .check-item.concern .check-box { border-color: #f97316; }
+  .check-text { font-size: 14px; color: #cbd5e1; flex: 1; }
+  .stop-tag { font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; background: rgba(239,68,68,0.2); color: #f87171; margin-left: 8px; flex-shrink: 0; margin-top: 3px; }
+  .concern-tag { font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; background: rgba(249,115,22,0.2); color: #fb923c; margin-left: 8px; flex-shrink: 0; margin-top: 3px; }
+  .verdict { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 32px; }
+  .verdict-status { display: inline-block; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 6px 14px; border-radius: 4px; background: rgba(234,179,8,0.15); color: #fbbf24; border: 1px solid rgba(234,179,8,0.4); margin-bottom: 16px; }
+  .verdict h3 { font-size: 18px; font-weight: 700; color: #f1f5f9; margin-bottom: 12px; }
+  .verdict p { font-size: 14px; color: #94a3b8; margin-bottom: 12px; }
+  .conditions { margin-top: 16px; }
+  .condition { display: flex; gap: 12px; padding: 10px 14px; background: #1e293b; border-radius: 6px; margin-bottom: 8px; font-size: 14px; color: #cbd5e1; }
+  .condition-num { font-weight: 700; color: #6366f1; min-width: 20px; }
+  footer { text-align: center; padding: 32px 40px; border-top: 1px solid #1e293b; font-size: 12px; color: #475569; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Premortem: Bayview AVP Decision</h1>
+  <div class="meta">May 26, 2026 &nbsp;·&nbsp; 7 parallel failure investigators &nbsp;·&nbsp; Protiviti vs. Bayview Asset Management</div>
+  <div class="frame">It is November 2026. You accepted Bayview. It has failed. Here's why it died.</div>
+</div>
+
+<div class="container">
+
+  <div class="section">
+    <div class="section-title">Seven Failure Narratives</div>
+    <div class="failure-grid">
+
+      <div class="failure-card">
+        <div class="number">Failure 1</div>
+        <h3>The Consent Order Trap</h3>
+        <p>Role created Q1 2025 as a direct artifact of a 53-state consent order. Joined in May 2026 — 16 months into an 18-month corrective action plan. By month seven, reporting line shifted from CRO to compliance VP two levels down. By month ten, headcount frozen then rescinded. Role eliminated Q1 2027: "program completion and transition to steady-state."</p>
+        <div class="assumption-box">
+          <div class="label">Hidden Assumption</div>
+          <p>A governance role created under regulatory pressure will outlive the regulatory pressure that created it.</p>
+        </div>
+        <div class="flags">
+          <div class="label">Red Flags</div>
+          <div class="flag-item">All resources from consent order project budget, not operating budget</div>
+          <div class="flag-item">Stakeholder map entirely backward-looking: Legal, External Counsel, OCC liaison — no product owners</div>
+          <div class="flag-item">Success metrics all artifact-based; no capability metrics survived remediation close</div>
+        </div>
+      </div>
+
+      <div class="failure-card">
+        <div class="number">Failure 2</div>
+        <h3>AVP Bait-and-Switch</h3>
+        <p>Job description: "model inventory," "validation framework," "AI risk tooling." Reality: policy layer between business and Model Risk Committee. Outsourced vendor (Big 4) built the actual monitoring tooling. By month five: authoring board reporting packets. The financial services version of the slide-deck problem she left Protiviti to escape.</p>
+        <div class="assumption-box">
+          <div class="label">Hidden Assumption</div>
+          <p>"AI Governance" at an asset manager implies technical implementation. It does — but the candidate's role was to document someone else doing the building.</p>
+        </div>
+        <div class="flags">
+          <div class="label">Red Flags</div>
+          <div class="flag-item">Interview panel had zero engineers</div>
+          <div class="flag-item">First 90 days framed as stakeholder mapping and policy gap analysis — no tooling</div>
+          <div class="flag-item">Comp structure: no cloud budget, no lab environment, no technical learning stipend</div>
+        </div>
+      </div>
+
+      <div class="failure-card">
+        <div class="number">Failure 3</div>
+        <h3>Credit Cycle Blowup</h3>
+        <p>Guild Mortgage acquisition into deteriorating mortgage environment. 10-year Treasury held above 4.5% through summer 2026. Consumer credit delinquency crept 40-60 bps above underwriting assumptions Q3 2026. Integration costs 15-20% over estimate. By Q4 2026: margin defense mode. AVP role eliminated or restructured to vendor-managed function Q1 2027. Candidate exited holding a credential from a firm in triage for their entire tenure.</p>
+        <div class="assumption-box">
+          <div class="label">Hidden Assumption</div>
+          <p>Role existed because leadership independently decided to mature AI posture. Actually deal-driven — Guild acquisition created compliance optics need. Once deal turned distressed, optics calculus inverted.</p>
+        </div>
+        <div class="flags">
+          <div class="label">Red Flags</div>
+          <div class="flag-item">Guild integration steering shifted to ad hoc cadence by August 2026</div>
+          <div class="flag-item">Q3 investor communications dropped forward-looking technology language from Q1-Q2</div>
+          <div class="flag-item">Junior analyst headcount request unanswered for six weeks in September 2026</div>
+        </div>
+      </div>
+
+      <div class="failure-card">
+        <div class="number">Failure 4</div>
+        <h3>Builder Gets Bureaucratized</h3>
+        <p>Python script for model inventory automation: CAB submission required. CAB met bi-weekly. InfoSec flagged it as a "data movement tool." Legal needed data classification. Week fourteen: still in queue. By month four: writing policy templates, populating SharePoint by hand, attending MRR committee as note-taker. Nothing shipped. Not frustration — identity erosion.</p>
+        <div class="assumption-box">
+          <div class="label">Hidden Assumption</div>
+          <p>The role would include a prototyping sandbox. False. At regulated asset managers there is no sandbox outside the compliance perimeter. Everything is production-adjacent from day one.</p>
+        </div>
+        <div class="flags">
+          <div class="label">Red Flags</div>
+          <div class="flag-item">Success metric: "getting model inventory to 90% completeness" — data-entry goal, not builder goal</div>
+          <div class="flag-item">Python environment access required an IT provisioning ticket: two-week process</div>
+          <div class="flag-item">First CAB submission rejected because title lacked change-initiator authorization</div>
+        </div>
+      </div>
+
+      <div class="failure-card">
+        <div class="number">Failure 5</div>
+        <h3>Operator Credential Doesn't Transfer</h3>
+        <p>Late 2027: applying to VP/Head of AI Risk at top-20 banks. "Walk me through a model you governed end-to-end." Candidate described policy frameworks. Interviewers moved on. Three final-round rejections: "strong governance instincts, but we need someone inside a scaled model risk function." One informational: "Bayview is a specialty finance shop. What you built there is what we already have as a baseline." CAIO doors never cracked.</p>
+        <div class="assumption-box">
+          <div class="label">Hidden Assumption</div>
+          <p>"AI governance at a regulated institution" transfers as a category. It does not. Scope transfers — number of models, transaction volume, regulatory surface area. Bayview's scope placed it outside the top-20 bank pattern.</p>
+        </div>
+        <div class="flags">
+          <div class="label">Checkable in May 2026</div>
+          <div class="flag-item">LinkedIn: map prior roles of VP/Head of AI Risk at target institutions — did any come from sub-$50B shops?</div>
+          <div class="flag-item">Recruiter channel test: "Do you place people from Bayview into top-20 banks?"</div>
+          <div class="flag-item">OCC enforcement language mapped to JD: 60% of mandate was remediation closeout</div>
+        </div>
+      </div>
+
+      <div class="failure-card">
+        <div class="number">Failure 6</div>
+        <h3>Structural AI Displacement Applies to Operators Too</h3>
+        <p>Credo AI / Arthur AI platforms automated policy-to-model mapping, drift detection with regulatory citation, audit trail production — collapsing three days of practitioner labor into hours. Anthropic and OpenAI forward-deployed engineers operated as governance consultants with proprietary SR 11-7 interpretations. AVP role compressed. Span of judgment narrowed. Headcount justification came under scrutiny Q4 2026.</p>
+        <div class="assumption-box">
+          <div class="label">Hidden Assumption</div>
+          <p>Context is the moat for in-house operators. Wrong. The briefing confused institutional context with institutional judgment. AI lab partners needed only structured access — model registry API, data dictionary — to make context machine-readable.</p>
+        </div>
+        <div class="flags">
+          <div class="label">Signals in May 2026</div>
+          <div class="flag-item">Credo AI Series C framed around "AI governance without the governance team" — target buyer was a CFO reducing headcount</div>
+          <div class="flag-item">Anthropic-Blackstone JV scope included regulatory affairs support — selling into exactly the organizational layer in-house governance occupied</div>
+          <div class="flag-item">Every FS AI governance posting requiring the same certifiable stack — commodity-certifiable roles compress</div>
+        </div>
+      </div>
+
+      <div class="failure-card" style="grid-column: 1 / -1;">
+        <div class="number">Failure 7</div>
+        <h3>Protiviti Rebounds — The Candidate Exited at the Bottom</h3>
+        <p>Q3 2026: Protiviti announced AI assurance partnership with enterprise-focused lab, embedded into Fieldguide. The prompt governance frameworks, risk taxonomy, and client-facing AI audit methodology the candidate built became the product skeleton. A former direct report shipped a packaged AI Assurance offering to 14 mid-market FS clients by October. Robert Half Q3 showed margin stabilization. The candidate learned from a LinkedIn post — from an AVP seat accepted partly because they believed that platform was dying.</p>
+        <div class="assumption-box">
+          <div class="label">Hidden Assumption</div>
+          <p>Confused direction with velocity. Protiviti was losing at enterprise tier but had 18-24 months of mid-market runway. "My firm is losing" and "my specific platform is stranded" are different statements.</p>
+        </div>
+        <div class="flags">
+          <div class="label">Signals in May 2026</div>
+          <div class="flag-item">Fieldguide had just released AI workflow module for SOC and model risk — Protiviti had first-mover integration rights the candidate was actively building toward</div>
+          <div class="flag-item">Robert Half cost restructuring ahead of analyst projections by one quarter — the financial floor was closer than the narrative implied</div>
+          <div class="flag-item">CoE had three active engagements and two proposals — a pipeline that doesn't vanish in six months regardless of firm strategy</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Synthesis</div>
+
+    <div class="synthesis-grid">
+      <div class="synth-card likely">
+        <div class="badge">Most Likely Failure</div>
+        <h3>Failure 2 + 4: Bait-and-Switch / Bureaucratization</h3>
+        <p>These are the same failure from two angles. The role description uses builder language, but every structural marker points to a policy function. The candidate left Protiviti because building-to-documenting compression was eroding her identity. This role replicates that compression on day one, not month eighteen. The signals are present before signing.</p>
+      </div>
+      <div class="synth-card dangerous">
+        <div class="badge">Most Dangerous Failure</div>
+        <h3>Failure 5: Credential Doesn't Transfer</h3>
+        <p>This is the one with no recovery path. Role elimination, bureaucratization, and credit cycle blowup are survivable if exit timing is correct. Failure 5 is structural: two years at a sub-$50B AUM specialty finance shop, in a remediation-scoped governance function, does not produce the credential that opens top-20 bank doors. This is falsifiable now. The cost of checking is an afternoon on LinkedIn.</p>
+      </div>
+    </div>
+
+    <div class="master-assumption">
+      <div class="badge">Master Hidden Assumption</div>
+      <h3>"AI Governance at a regulated institution" is a category that transfers, independent of institutional scale, scope, and regulatory surface area.</h3>
+      <p>This is the load-bearing assumption under the entire accept-Bayview case. If it holds, the credential compounds. If it fails, every other failure becomes simultaneously more likely — because the candidate cannot exit on terms that justify having entered. The entire case rests on this assumption. It is falsifiable before signing.</p>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Concrete Revisions</div>
+    <ul class="revisions">
+      <li class="revision-item">
+        <div class="revision-num">1</div>
+        <div class="revision-text"><strong>Run the LinkedIn credential audit before responding.</strong> Identify 15 people holding VP/Head of AI Risk at top-20 banks and $100B+ AUM managers. Map their prior roles. Determine what percentage came from sub-$50B specialty finance. If the number is zero or near-zero, the transfer assumption is false and the decision calculus changes materially.</div>
+      </li>
+      <li class="revision-item">
+        <div class="revision-num">2</div>
+        <div class="revision-text"><strong>Demand a written post-order charter as a condition of offer.</strong> Not a verbal assurance — a document with permanent headcount budget, reporting line, and mandate that survives consent order closure. If it does not exist, Failure 1 is not a risk; it is a plan.</div>
+      </li>
+      <li class="revision-item">
+        <div class="revision-num">3</div>
+        <div class="revision-text"><strong>Ask explicitly who builds the tooling.</strong> "Who built the model inventory tooling, and can I speak with them?" If the answer is a Big 4 vendor, ask what percentage of deliverables will be documents versus systems. If it exceeds 70%, decline.</div>
+      </li>
+      <li class="revision-item">
+        <div class="revision-num">4</div>
+        <div class="revision-text"><strong>Request environment access as a condition of offer.</strong> Specifically: Python execution environment without CAB requirement, and one example of an internal tool deployed in the last 12 months with full timeline. If neither exists, Failure 4 is not a risk; it is the job description.</div>
+      </li>
+      <li class="revision-item">
+        <div class="revision-num">5</div>
+        <div class="revision-text"><strong>Check Protiviti's actual runway before treating exit as final.</strong> Fieldguide integration status, CoE pipeline (three active engagements, two proposals), Robert Half margin trajectory — all checkable. "Firm is losing" and "my platform is stranded" are not the same statement.</div>
+      </li>
+      <li class="revision-item">
+        <div class="revision-num">6</div>
+        <div class="revision-text"><strong>Call two FS executive search firms before signing.</strong> Ask: "Do you place AI governance practitioners from Bayview-scale firms into VP/Head of AI Risk roles at top-20 banks?" The answer is available before signing.</div>
+      </li>
+      <li class="revision-item">
+        <div class="revision-num">7</div>
+        <div class="revision-text"><strong>Stress-test the Guild acquisition.</strong> Review Bayview securitization trust disclosures (SEC-filed, public) for Q4 2025 vintage deterioration. Review Guild's most recent 10-K for pull-through rate trends. Run a back-of-envelope leverage ratio stress test at +50 bps delinquency. If the firm has no margin for integration overruns, any non-revenue function added during the acquisition period is structurally at risk from day one.</div>
+      </li>
+    </ul>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Pre-Launch Checklist — Every item must be Yes before signing</div>
+    <ul class="checklist">
+      <li class="check-item stop">
+        <div class="check-box"></div>
+        <div class="check-text">Does a written post-consent-order charter exist with permanent headcount and budget authority?</div>
+        <div class="stop-tag">Stop if No</div>
+      </li>
+      <li class="check-item concern">
+        <div class="check-box"></div>
+        <div class="check-text">Is the reporting line to CRO or equivalent — not a compliance VP — documented in the offer letter?</div>
+        <div class="concern-tag">Concern if No</div>
+      </li>
+      <li class="check-item stop">
+        <div class="check-box"></div>
+        <div class="check-text">Can I execute Python in a non-CAB-gated environment on day one?</div>
+        <div class="stop-tag">Stop if No</div>
+      </li>
+      <li class="check-item stop">
+        <div class="check-box"></div>
+        <div class="check-text">Is the model inventory tooling built internally by engineers, not by an outside vendor?</div>
+        <div class="stop-tag">Stop if No</div>
+      </li>
+      <li class="check-item stop">
+        <div class="check-box"></div>
+        <div class="check-text">Do engineers report to or partner directly with this function?</div>
+        <div class="stop-tag">Stop if No</div>
+      </li>
+      <li class="check-item stop">
+        <div class="check-box"></div>
+        <div class="check-text">Have I confirmed via LinkedIn that VP/Head of AI Risk roles at my target future employers have been filled by people from comparable institutional scope?</div>
+        <div class="stop-tag">Stop if No</div>
+      </li>
+      <li class="check-item stop">
+        <div class="check-box"></div>
+        <div class="check-text">Has an FS executive search firm confirmed they place practitioners from Bayview-scale firms into top-20 bank roles?</div>
+        <div class="stop-tag">Stop if No</div>
+      </li>
+      <li class="check-item concern">
+        <div class="check-box"></div>
+        <div class="check-text">Is Guild integration on-plan per Q1 2026 public disclosures and securitization trust remittance data?</div>
+        <div class="concern-tag">Concern if No</div>
+      </li>
+      <li class="check-item concern">
+        <div class="check-box"></div>
+        <div class="check-text">Is the Protiviti CoE pipeline genuinely dead — or am I assuming it is? (Unverified = verify before signing)</div>
+        <div class="concern-tag">Verify first</div>
+      </li>
+    </ul>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Verdict</div>
+    <div class="verdict">
+      <div class="verdict-status">Conditional — Does Not Survive As Written</div>
+      <h3>The original "Accept Bayview" recommendation does not survive the premortem as written.</h3>
+      <p>It survives conditionally — if and only if all three of the following are simultaneously true:</p>
+      <div class="conditions">
+        <div class="condition"><div class="condition-num">1</div>Written post-order mandate confirmed: permanent headcount, budget authority, post-remediation charter</div>
+        <div class="condition"><div class="condition-num">2</div>Engineer-adjacent scope confirmed: internal build team, non-CAB Python environment, &lt;70% document deliverables</div>
+        <div class="condition"><div class="condition-num">3</div>Credential portability verified: LinkedIn audit confirms comparable-scope practitioners have accessed target roles</div>
+      </div>
+      <p style="margin-top: 16px;">If any one of these three fails, decline. Not "revisit" — decline. The baseline case (sign because the title is good and the role sounds technical) is not a case. It is a hope wearing diligence language.</p>
+      <p>If diligence fails Bayview, the right response is not defaulting back to Protiviti. It is running parallel in-house processes at institutions where the CoE work produces the operator credential at sufficient scale: top-regional banks ($50B–$200B assets), large insurers, and mid-large asset managers with active quant model portfolios.</p>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  Premortem conducted May 26, 2026 &nbsp;·&nbsp; 7 parallel failure investigators &nbsp;·&nbsp;
+  Methodology: Gary Klein premortem / Kahneman recommended technique &nbsp;·&nbsp;
+  Frame: November 2026, plan failed, working backward
+</footer>
+
+</body>
+</html>
