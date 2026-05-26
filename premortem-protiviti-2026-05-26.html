@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Premortem: Stay at Protiviti — May 2026</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f1117; color: #e2e8f0; line-height: 1.6; }
+  .header { background: linear-gradient(135deg, #1a2744 0%, #1e3a5f 50%, #1a2744 100%); padding: 48px 40px; border-bottom: 1px solid #374151; }
+  .header h1 { font-size: 28px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+  .header .meta { font-size: 13px; color: #94a3b8; letter-spacing: 0.05em; text-transform: uppercase; }
+  .header .frame { margin-top: 20px; padding: 16px 20px; background: rgba(239,68,68,0.15); border-left: 4px solid #ef4444; border-radius: 4px; font-size: 15px; color: #fca5a5; font-style: italic; }
+  .container { max-width: 960px; margin: 0 auto; padding: 40px; }
+  .section { margin-bottom: 40px; }
+  .section-title { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #3b82f6; margin-bottom: 20px; padding-bottom: 8px; border-bottom: 1px solid #1e293b; }
+  .failure-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .failure-card { background: #1e293b; border-radius: 8px; padding: 24px; border: 1px solid #334155; }
+  .failure-card .number { font-size: 11px; font-weight: 700; color: #3b82f6; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .failure-card h3 { font-size: 16px; font-weight: 700; color: #f1f5f9; margin-bottom: 12px; }
+  .failure-card p { font-size: 14px; color: #94a3b8; margin-bottom: 12px; }
+  .assumption-box { background: rgba(234,179,8,0.1); border: 1px solid rgba(234,179,8,0.3); border-radius: 6px; padding: 12px 14px; margin: 12px 0; }
+  .assumption-box .label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #ca8a04; margin-bottom: 4px; }
+  .assumption-box p { font-size: 13px; color: #fef08a; margin: 0; }
+  .flags { margin-top: 12px; }
+  .flags .label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #dc2626; margin-bottom: 6px; }
+  .flag-item { font-size: 13px; color: #fca5a5; padding: 4px 0 4px 14px; position: relative; }
+  .flag-item::before { content: '—'; position: absolute; left: 0; color: #dc2626; }
+  .synthesis-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  .synth-card { background: #1e293b; border-radius: 8px; padding: 24px; border: 1px solid #334155; }
+  .synth-card.likely { border-color: rgba(249,115,22,0.4); background: rgba(249,115,22,0.05); }
+  .synth-card.dangerous { border-color: rgba(239,68,68,0.4); background: rgba(239,68,68,0.05); }
+  .synth-card .badge { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 3px; margin-bottom: 10px; }
+  .synth-card.likely .badge { background: rgba(249,115,22,0.2); color: #fb923c; }
+  .synth-card.dangerous .badge { background: rgba(239,68,68,0.2); color: #f87171; }
+  .synth-card h3 { font-size: 15px; font-weight: 700; color: #f1f5f9; margin-bottom: 10px; }
+  .synth-card p { font-size: 14px; color: #94a3b8; }
+  .master-assumption { background: rgba(234,179,8,0.08); border: 1px solid rgba(234,179,8,0.4); border-radius: 8px; padding: 24px; margin-bottom: 24px; }
+  .master-assumption .badge { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 3px; background: rgba(234,179,8,0.2); color: #eab308; margin-bottom: 10px; }
+  .master-assumption h3 { font-size: 16px; font-weight: 700; color: #fef08a; margin-bottom: 10px; }
+  .master-assumption ul { list-style: none; margin-top: 8px; }
+  .master-assumption li { font-size: 13px; color: #fef9c3; padding: 3px 0 3px 14px; position: relative; }
+  .master-assumption li::before { content: '—'; position: absolute; left: 0; color: #ca8a04; }
+  .revisions { list-style: none; }
+  .revision-item { display: flex; gap: 16px; padding: 16px 0; border-bottom: 1px solid #1e293b; }
+  .revision-item:last-child { border-bottom: none; }
+  .revision-num { font-size: 20px; font-weight: 700; color: #334155; min-width: 32px; }
+  .revision-text { font-size: 14px; color: #cbd5e1; }
+  .revision-text strong { color: #f1f5f9; }
+  .checklist { list-style: none; }
+  .check-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; background: #1e293b; border-radius: 6px; margin-bottom: 8px; border: 1px solid #334155; }
+  .check-item.stop { border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.05); }
+  .check-item.concern { border-color: rgba(249,115,22,0.3); background: rgba(249,115,22,0.05); }
+  .check-box { width: 18px; height: 18px; border: 2px solid #475569; border-radius: 3px; flex-shrink: 0; margin-top: 2px; }
+  .check-item.stop .check-box { border-color: #ef4444; }
+  .check-item.concern .check-box { border-color: #f97316; }
+  .check-text { font-size: 14px; color: #cbd5e1; flex: 1; }
+  .stop-tag { font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; background: rgba(239,68,68,0.2); color: #f87171; margin-left: 8px; flex-shrink: 0; margin-top: 3px; }
+  .concern-tag { font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; background: rgba(249,115,22,0.2); color: #fb923c; margin-left: 8px; flex-shrink: 0; margin-top: 3px; }
+  .verdict { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 32px; margin-bottom: 24px; }
+  .verdict-status { display: inline-block; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 6px 14px; border-radius: 4px; background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.4); margin-bottom: 16px; }
+  .verdict h3 { font-size: 18px; font-weight: 700; color: #f1f5f9; margin-bottom: 12px; }
+  .verdict p { font-size: 14px; color: #94a3b8; margin-bottom: 12px; }
+  .compare-card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 24px; }
+  .compare-card .badge { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 3px; background: rgba(99,102,241,0.2); color: #818cf8; margin-bottom: 12px; }
+  .compare-card p { font-size: 14px; color: #94a3b8; margin-bottom: 10px; }
+  .compare-card .verdict-line { font-size: 15px; font-weight: 600; color: #f1f5f9; margin-top: 12px; }
+  footer { text-align: center; padding: 32px 40px; border-top: 1px solid #1e293b; font-size: 12px; color: #475569; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Premortem: Stay at Protiviti Decision</h1>
+  <div class="meta">May 26, 2026 &nbsp;·&nbsp; 7 parallel failure investigators &nbsp;·&nbsp; Declining Bayview AVP offer</div>
+  <div class="frame">It is November 2026. You stayed at Protiviti. It has failed. Here's why it died.</div>
+</div>
+
+<div class="container">
+
+  <div class="section">
+    <div class="section-title">Seven Failure Narratives</div>
+    <div class="failure-grid">
+
+      <div class="failure-card">
+        <div class="number">Failure 1</div>
+        <h3>Structural Displacement Hits Faster Than Expected</h3>
+        <p>Anthropic-KPMG mid-market FS package launched Q2 2026, priced 40% below Protiviti with Claude-native audit tooling bundled in. Fieldguide integration shelved July 2026 — Protiviti in account defense mode. Candidate reassigned to defend a regional bank relationship Protiviti was losing anyway. By September: CoE budget halved, no Q4 engagements slotted.</p>
+        <div class="assumption-box">
+          <div class="label">Hidden Assumption</div>
+          <p>Mid-market FS client relationships are sticky because of trust. They are — until a 40% cheaper certified alternative exists. The bet required 18 months of runway. The runway was six.</p>
+        </div>
+        <div class="flags">
+          <div class="label">Early Warning Signs</div>
+          <div class="flag-item">Fieldguide roadmap call in June had no committed delivery dates — only "pending resource confirmation"</div>
+          <div class="flag-item">Two mid-market FS clients requested pricing benchmarks in June — unusual for previously locked accounts</div>
+          <div class="flag-item">A peer director quietly accepted an in-house offer in July</div>
+        </div>
+      </div>
+
+      <div class="failure-card">
+        <div class="number">Failure 2</div>
+        <h3>CoE Gets Restructured / Defunded</h3>
+        <p>Robert Half's $80M savings initiative categorized the Innovation CoE as Overhead Class B — non-revenue-generating, non-billable, headcount-heavy. Budget freeze notices in August. Org chart redrawn by October. Candidate offered rotate-back-to-delivery or severance. CoE dissolved. 30+ practitioners redistributed or exited over six weeks.</p>
+        <div class="assumption-box">
+          <div class="label">Hidden Assumption</div>
+          <p>The CoE was protected because it had executive sponsorship. This conflated individual advocacy with institutional protection. Sponsorship without P&L ownership is proximity to a person who will eventually choose their own survival.</p>
+        </div>
+        <div class="flags">
+          <div class="label">Early Warning Signs</div>
+          <div class="flag-item">CoE headcount requisitions frozen in July — backfill requests unapproved for six weeks</div>
+          <div class="flag-item">CoE excluded from FY27 planning decks in August — folded under generic "Technology Solutions" umbrella</div>
+          <div class="flag-item">Two senior CoE practitioners began quietly networking externally in August</div>
+        </div>
+      </div>
+
+      <div class="failure-card">
+        <div class="number">Failure 3</div>
+        <h3>Scope Renegotiation Backfires</h3>
+        <p>Mid-May scope conversation with MD read as flight risk signal immediately. Every ask wrapped in bureaucratic deflection: "let's revisit after Q3 staffing locks." The candidate left thinking the door was open. It was closed and logged. Within 60-90 days: removed from pipeline meetings, junior manager assigned to longest-standing client account, utilization target quietly raised.</p>
+        <div class="assumption-box">
+          <div class="label">Hidden Assumption</div>
+          <p>Protiviti could grant the requested scope if leadership chose to. They couldn't. P&L ownership at AD level in a shrinking practice requires a reorganization, not a concession. The infrastructure for the ask didn't exist.</p>
+        </div>
+        <div class="flags">
+          <div class="label">What a Better Conversation Looked Like</div>
+          <div class="flag-item">One ask, not a list: "I want to formally lead the Fieldguide integration workstream — what does that require?"</div>
+          <div class="flag-item">No implicit threat — commitment signaling, not optionality signaling</div>
+          <div class="flag-item">Tied to existing firm strategy, not personal scope ambition</div>
+        </div>
+      </div>
+
+      <div class="failure-card">
+        <div class="number">Failure 4</div>
+        <h3>Builder Identity Continues to Atrophy</h3>
+        <p>Q1 2026 felt like building — CMTA, FCCR, PFA in active delivery. A snapshot mistaken for a trajectory. By Q2: CMTA closed, FCCR moved to client-owned maintenance, PFA stalled in procurement. New work: AI readiness assessments, governance gap analyses, vendor scorecards. By Q3 2026: four client calls, two internal decks, one pursuit review, zero lines of production code per week. Patent credential doing more work in PowerPoint than the candidate was doing in Python.</p>
+        <div class="assumption-box">
+          <div class="label">Hidden Assumption</div>
+          <p>Having built things meant being positioned for building. Past output was conflated with future allocation. Without structural technical accountability on live projects, builder identity becomes decorative.</p>
+        </div>
+        <div class="flags">
+          <div class="label">Skill Degradation Signals by Q3 2026</div>
+          <div class="flag-item">Python fluency slowed — simple agentic scaffolding took an afternoon in September vs. an hour in January</div>
+          <div class="flag-item">Azure AI knowledge fell behind — new Foundry features and SDK patterns accumulated untracked</div>
+          <div class="flag-item">Interview technical depth degraded — could describe past builds; couldn't demonstrate current implementation judgment</div>
+        </div>
+      </div>
+
+      <div class="failure-card">
+        <div class="number">Failure 5</div>
+        <h3>Market Timing Window Closes</h3>
+        <p>Early 2026: first-wave AI governance hires — urgent, under-supplied, comp-premiumed. By Q3 2026 when candidate looked: second-wave — VP-titled but scoped to documentation and training. Comp compressed from $185K+ to $155-165K base. Three to five qualified candidates per seat. "Builder" framing disappeared — institutions wanted operators for systems already in place. Protiviti title read as "still consulting while others moved in-house."</p>
+        <div class="assumption-box">
+          <div class="label">Hidden Assumption</div>
+          <p>Regulatory permanence equals hiring urgency. Wrong. The urgency was a one-time installation event. Once first-wave hires were seated, urgency collapsed even though the regulatory function remained.</p>
+        </div>
+        <div class="flags">
+          <div class="label">Signals Visible in May 2026</div>
+          <div class="flag-item">LinkedIn postings began specifying "3+ years in-house experience preferred" — filter that didn't exist six months earlier</div>
+          <div class="flag-item">Protiviti's own AI risk practice expanded headcount 40% in 12 months, producing the same credential at scale</div>
+          <div class="flag-item">Bayview had posted the role twice — desperation signal is temporary by definition</div>
+        </div>
+      </div>
+
+      <div class="failure-card">
+        <div class="number">Failure 6</div>
+        <h3>Counter-Offer Trap Activates</h3>
+        <p>Late April: Bayview offer surfaced in MD conversation — "not as an ultimatum, but as context." Within a week: title adjustment to Senior Director and verbal commitment to lead Fieldguide integration. Candidate declined Bayview. By August: title processed, Fieldguide role not materialized. By October: staffed on a legacy engagement. November all-hands: Fieldguide integration announced with a different name attached — someone the candidate had mentored.</p>
+        <div class="assumption-box">
+          <div class="label">Hidden Assumption</div>
+          <p>The counter-offer represented organizational intent. It represented individual intent. Commitments made in a retention conversation are not entered into a staffing system. They evaporate on contact with the next quarterly planning cycle.</p>
+        </div>
+        <div class="flags">
+          <div class="label">Flight Risk Signals (Days 45-75)</div>
+          <div class="flag-item">By day 45: no new client relationship introductions — existing clients only</div>
+          <div class="flag-item">By day 60: excluded from internal strategy session attended for two consecutive years</div>
+          <div class="flag-item">By day 75: utilization target quietly raised to limit discretionary time</div>
+        </div>
+      </div>
+
+      <div class="failure-card" style="grid-column: 1 / -1;">
+        <div class="number">Failure 7</div>
+        <h3>The Patron Problem — Sponsorship Evaporates</h3>
+        <p>The candidate's patron MD accepted a VP of Digital Transformation role at a Fortune 500 client in Q2 2026. A new MD inherited the innovation function as a secondary responsibility alongside two revenue-generating service lines. Not hostile — no stake in the CoE's survival. By Q3: CoE budget defense absent from leadership conversations. Q4 headcount request denied without a meeting. Strategy offsite invitations stopped. Junior staff redirected to billable projects without consultation. Candidate running "innovation programming" for an audience of one.</p>
+        <div class="assumption-box">
+          <div class="label">Hidden Assumption</div>
+          <p>Institutional value survives leadership turnover — the CoE's track record speaks for itself. Wrong. Protiviti's culture is relationship-mediated, not institutionally meritocratic. Without a named person willing to spend political capital, the function has no standing. Role legitimacy was confused with patron legitimacy.</p>
+        </div>
+        <div class="flags">
+          <div class="label">Early Signals</div>
+          <div class="flag-item">Patron MD's calendar shifted toward external client-facing engagements — departure being socialized before announcement</div>
+          <div class="flag-item">CoE's budget line appeared under a new cost center with no explanation</div>
+          <div class="flag-item">New MD's first one-on-one lasted 20 minutes with no questions about CoE roadmap</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Synthesis</div>
+
+    <div class="synthesis-grid">
+      <div class="synth-card likely">
+        <div class="badge">Most Likely Failure</div>
+        <h3>Failure 7 + 2: Patron Evaporation → CoE Defunded</h3>
+        <p>These are not independent events — they are a single mechanism. The CoE existed because one person chose to defend it. That person left. Everything downstream follows automatically. No conspiracy required. One MD departure, one inherited secondary responsibility, one quarterly planning cycle. That's a normal nine months.</p>
+      </div>
+      <div class="synth-card dangerous">
+        <div class="badge">Most Dangerous Failure</div>
+        <h3>Failure 4: Builder Identity Atrophy</h3>
+        <p>Every other failure is recoverable with an aggressive job search. Failure 4 degrades the asset being sold. By Q3 2026, the candidate cannot demonstrate current implementation judgment — only describe past work. Compounded by Failure 5: when they finally move, the "builder" framing no longer lands in a market that has rotated to operators. This is the failure that cannot be bought back with a better title.</p>
+      </div>
+    </div>
+
+    <div class="master-assumption">
+      <div class="badge">Master Hidden Assumption</div>
+      <h3>"My position is protected by value delivered."</h3>
+      <p>This single assumption underlies every failure simultaneously:</p>
+      <ul>
+        <li>Clients stay because of trust — until price undercuts trust (Failure 1)</li>
+        <li>CoE survives because of track record — until budget reviewers see an overhead line (Failure 2)</li>
+        <li>Scope requests are heard on merit — until flight risk optics override merit (Failure 3)</li>
+        <li>Past building predicts future building — until allocation is driven by utilization targets (Failure 4)</li>
+        <li>Market timing holds — until demand normalizes (Failure 5)</li>
+        <li>Counter-offers reflect intent — until the next planning cycle (Failure 6)</li>
+        <li>Sponsorship survives leadership change — until the sponsor leaves (Failure 7)</li>
+      </ul>
+      <p style="margin-top: 12px; font-size: 13px; color: #fef9c3;">Value delivered earns nothing in a margin-pressured, relationship-mediated firm when the person who recognized that value is gone. Position is protected by P&L ownership, institutionalized budget lines, and named sponsors with skin in the game. The candidate had none of these.</p>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Concrete Revisions</div>
+    <ul class="revisions">
+      <li class="revision-item">
+        <div class="revision-num">1</div>
+        <div class="revision-text"><strong>Verify the CoE budget line before committing.</strong> Not a verbal commitment. A locked headcount number approved by Finance in Robert Half's FY27 operating plan. If it doesn't exist in writing, the CoE doesn't exist.</div>
+      </li>
+      <li class="revision-item">
+        <div class="revision-num">2</div>
+        <div class="revision-text"><strong>Name a second sponsor and test them directly.</strong> Ask explicitly: "If [patron MD] were unavailable, who in senior leadership would defend the CoE budget?" If the answer is vague, the function has a single point of failure.</div>
+      </li>
+      <li class="revision-item">
+        <div class="revision-num">3</div>
+        <div class="revision-text"><strong>Negotiate a chargeback model or get out.</strong> A fully overhead-funded CoE is the first cut in any savings initiative. Propose internal billing to engagement codes. If Finance won't approve it, the CoE has no institutional standing.</div>
+      </li>
+      <li class="revision-item">
+        <div class="revision-num">4</div>
+        <div class="revision-text"><strong>Set a 90-day technical forcing function.</strong> One production system owned, with commits, in active deployment. Not a framework. Not a deck. Code in production — non-negotiable for preserving builder identity and market value.</div>
+      </li>
+      <li class="revision-item">
+        <div class="revision-num">5</div>
+        <div class="revision-text"><strong>Make one concrete scope ask, not a list.</strong> "I want to lead the Fieldguide integration as a defined workstream with a named budget — what does that require to formalize?" One ask, tied to existing firm strategy. A list signals optionality and gets logged as flight risk.</div>
+      </li>
+      <li class="revision-item">
+        <div class="revision-num">6</div>
+        <div class="revision-text"><strong>Set a hard tripwire date.</strong> If the Fieldguide role isn't formalized with named budget by day 60, begin active external search immediately — not "start thinking about it."</div>
+      </li>
+      <li class="revision-item">
+        <div class="revision-num">7</div>
+        <div class="revision-text"><strong>Use the Bayview offer strategically, not emotionally.</strong> Negotiate a delayed start (6-9 months) while extracting a written commitment at Protiviti. If Bayview won't hold the role, take it. Staying without extraction is accepting loss voluntarily.</div>
+      </li>
+    </ul>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Pre-Launch Checklist — Every item must be Yes before committing to stay</div>
+    <ul class="checklist">
+      <li class="check-item stop">
+        <div class="check-box"></div>
+        <div class="check-text">Is the CoE budget a locked line item in Robert Half's FY27 Finance-approved plan?</div>
+        <div class="stop-tag">Stop if No</div>
+      </li>
+      <li class="check-item stop">
+        <div class="check-box"></div>
+        <div class="check-text">Is there a second named senior sponsor who has explicitly agreed to defend the CoE budget if the primary patron leaves?</div>
+        <div class="stop-tag">Stop if No</div>
+      </li>
+      <li class="check-item stop">
+        <div class="check-box"></div>
+        <div class="check-text">Does the CoE have a chargeback or internal revenue model — not overhead-only funding?</div>
+        <div class="stop-tag">Stop if No</div>
+      </li>
+      <li class="check-item stop">
+        <div class="check-box"></div>
+        <div class="check-text">Is there a specific, written commitment to the Fieldguide integration workstream with a named owner, timeline, and budget?</div>
+        <div class="stop-tag">Stop if No</div>
+      </li>
+      <li class="check-item concern">
+        <div class="check-box"></div>
+        <div class="check-text">Are there Q4 2026 client engagements already slotted that require the CoE specifically?</div>
+        <div class="concern-tag">Concern if No</div>
+      </li>
+      <li class="check-item concern">
+        <div class="check-box"></div>
+        <div class="check-text">Is Protiviti's innovation investment growing (not flat) as a percentage of revenue in FY27?</div>
+        <div class="concern-tag">Concern if No</div>
+      </li>
+      <li class="check-item stop">
+        <div class="check-box"></div>
+        <div class="check-text">Have the specific client verticals targeted by Anthropic-KPMG been mapped against Protiviti's top 20 revenue accounts with no significant overlap?</div>
+        <div class="stop-tag">Stop if No</div>
+      </li>
+      <li class="check-item stop">
+        <div class="check-box"></div>
+        <div class="check-text">Is there a defined production technical workstream the candidate will own within 30 days of staying?</div>
+        <div class="stop-tag">Stop if No</div>
+      </li>
+      <li class="check-item concern">
+        <div class="check-box"></div>
+        <div class="check-text">Has the primary patron MD explicitly confirmed they are not exploring external opportunities in the next 12 months?</div>
+        <div class="concern-tag">Verify directly</div>
+      </li>
+      <li class="check-item stop">
+        <div class="check-box"></div>
+        <div class="check-text">Are the title change and Fieldguide role commitment documented in writing — not a verbal assurance?</div>
+        <div class="stop-tag">Stop if No</div>
+      </li>
+    </ul>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Verdict</div>
+    <div class="verdict">
+      <div class="verdict-status">Not Viable As Currently Structured</div>
+      <h3>Staying at Protiviti is not a viable path without structural changes that current evidence suggests the candidate cannot obtain.</h3>
+      <p>There is no version of staying that works without a Yes on at least eight of the ten checklist items. Current evidence suggests the candidate cannot get above four: the CoE is overhead-funded, the patron is a single point of failure, the scope conversation produced only verbal commitments, and builder identity is already decelerating.</p>
+      <p>A stay is survivable only if the CoE's budget is institutionalized, a second sponsor is secured, a live technical workstream is owned, and a hard tripwire is set. If those conditions cannot be confirmed in writing within 30 days, staying is not a career decision — it is a delay of an inevitable worse exit.</p>
+    </div>
+
+    <div class="compare-card">
+      <div class="badge">Comparative Analysis — Bayview vs. Protiviti Failure Modes</div>
+      <p>The Bayview premortem's failure modes — scope narrowing, in-house culture friction, credential ceiling — are recoverable. Perform, expand scope, build internal credibility, or exit with in-house tenure on the resume. Bayview's worst outcome: a lateral move in 18 months.</p>
+      <p>The Protiviti failure modes are structural and compounding: each one degrades the asset (technical skills, market timing, sponsor network) that would fund the recovery. Protiviti's worst outcome: exiting in 12 months with a weaker profile into a colder market, having declined the better offer to get there.</p>
+      <div class="verdict-line">Bayview has more survivable failure modes by a significant margin. The Bayview offer was the right decision — and the window to take it may already be closing.</div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  Premortem conducted May 26, 2026 &nbsp;·&nbsp; 7 parallel failure investigators &nbsp;·&nbsp;
+  Methodology: Gary Klein premortem / Kahneman recommended technique &nbsp;·&nbsp;
+  Frame: November 2026, plan failed, working backward
+</footer>
+
+</body>
+</html>
